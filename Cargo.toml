@@ -31,7 +31,7 @@ migration = { path = "crates/migration" }
 test-support = { path = "crates/test-support" }
 
 # External dependencies
-anyhow = "1.0.104"
+anyhow = "1.0.105"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time", "process", "fs", "io-util"] }
 tokio-util = { version = "0.7.20", features = ["rt", "io"] }
@@ -43,31 +43,31 @@ sea-orm = { version = "2.0.4", default-features = false, features = ["macros", "
 sea-orm-migration = { version = "2.0.4", default-features = false, features = ["sqlx-postgres", "runtime-tokio-rustls"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-uuid = { version = "1.29.0", features = ["v7", "v4", "serde"] }
+uuid = { version = "1.29.3", features = ["v7", "v4", "serde"] }
 chrono = { version = "0.4.45", features = ["serde"] }
-url = "2.5.8"
+url = "2.5.9"
 base64 = "0.23.1"
-rand = "0.10.3"
-blake3 = "1.8.7"
+rand = "0.10.4"
+blake3 = "1.8.8"
 aes-gcm = "0.11.1"
 subtle = "2.6.1"
 argon2 = "0.6.0"
 totp-rs = { version = "6.0.0", features = ["otpauth"] }
-openidconnect = "4.0.1"
-cedar-policy = "4.14.0"
-lettre = { version = "0.11.23", default-features = false, features = ["builder", "smtp-transport", "pool", "hostname", "tokio1-rustls-tls"] }
-mrml = "6.0.1"
-minijinja = "3.0.5"
+openidconnect = "4.1.0"
+cedar-policy = "4.15.0"
+lettre = { version = "0.11.24", default-features = false, features = ["builder", "smtp-transport", "pool", "hostname", "tokio1-rustls-tls"] }
+mrml = "7.0.0"
+minijinja = "3.1.0"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
-sentry = { version = "0.49.5", default-features = false, features = ["reqwest", "rustls", "tracing", "tower-http", "tower-axum-matched-path"] }
+sentry = { version = "0.49.6", default-features = false, features = ["reqwest", "rustls", "tracing", "tower-http", "tower-axum-matched-path"] }
 utoipa = { version = "6.0.0", features = ["axum_extras", "chrono", "uuid"] }
 cookie = "0.18.2"
 reqwest = { version = "0.13.5", features = ["json", "query", "stream"] }
-gcp_auth = "0.12.7"
+gcp_auth = "0.13.0"
 tempfile = "3.27.0"
-aws-sdk-s3 = { version = "1.157.0", default-features = false, features = ["rt-tokio", "rustls", "default-https-client"] }
-bytes = "1.12.1"
+aws-sdk-s3 = { version = "1.162.0", default-features = false, features = ["rt-tokio", "rustls", "default-https-client"] }
+bytes = "1.12.2"
 futures-util = "0.3.34"
 percent-encoding = "2.3.2"
 validator = { version = "0.21.0", features = ["derive"] }
