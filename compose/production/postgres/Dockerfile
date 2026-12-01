@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM postgres:18.6-alpine
+FROM postgres:19.0-alpine
 RUN --mount=type=secret,id=proxy_ca \
     if [ -s /run/secrets/proxy_ca ]; then \
       cat /etc/ssl/cert.pem /run/secrets/proxy_ca > /tmp/build-ca.pem; \
