@@ -15,7 +15,7 @@ resolver = "3"
 members = ["crates/*", "xtask"]
 
 [workspace.package]
-authors = ["Levi Laine"]
+authors = ["Levi Laine <levi.laine.me@gmail.com>"]
 version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
