@@ -10,7 +10,7 @@ when { context.organization_member };
 permit (principal, action == Action::"manage_organization", resource)
 when { context.organization_member && principal == resource.owner };
 
-permit (principal, action == Action::"administer_account", resource)
+permit (principal, action in [Action::"administer_account", Action::"read_mail_delivery_history"], resource)
 when { principal.administrator };
 
 permit (principal, action == Action::"create_post", resource)

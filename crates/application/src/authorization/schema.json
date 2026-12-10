@@ -182,6 +182,24 @@
           }
         }
       },
+      "read_mail_delivery_history": {
+        "appliesTo": {
+          "principalTypes": [
+            "User"
+          ],
+          "resourceTypes": [
+            "Resource"
+          ],
+          "context": {
+            "type": "Record",
+            "attributes": {
+              "organization_member": {
+                "type": "Boolean"
+              }
+            }
+          }
+        }
+      },
       "create_post": {
         "appliesTo": {
           "principalTypes": [

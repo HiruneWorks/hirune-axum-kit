@@ -147,6 +147,10 @@ recent authentication and a fresh proof, replaces all ten codes atomically, and
 revokes every session/challenge. Plaintext codes are returned once and never stored.
 Support-assisted factor reset remains a separate product policy.
 
+The mail history API requires a current global administrator session. It checks
+authority under the account lock and exposes masked recipient hints and delivery
+metadata. The SMTP acknowledgment records acceptance by the SMTP server.
+
 ## Key rotation and production responsibilities
 
 Add a new 32-byte encryption key under a new key ID and set it active. Retain old

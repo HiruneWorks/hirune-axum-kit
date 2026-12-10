@@ -44,9 +44,10 @@ while holding an account or resource lock.
 
 ## Durable effects
 
-Signup and recovery commit account/challenge state, an encrypted delivery, and a
-durable job together. The job contains a delivery UUID, not a token, recipient,
-or mail body. The worker renders and sends after the transaction commits.
+Signup and recovery commit account/challenge state, an encrypted delivery, a
+durable job, and delivery metadata together. The job carries only a delivery
+UUID. The worker renders and sends after the transaction commits, then records
+SMTP acceptance with delivery finalization in a single transaction.
 
 SMTP acceptance and a database commit cannot be atomic. A crash between them can
 send the same mail again. Preserve the delivery's Message-ID and describe this as

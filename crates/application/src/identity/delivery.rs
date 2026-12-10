@@ -1,7 +1,7 @@
 use super::{
     IdentityService,
     entities::account,
-    repository::{accounts, challenges, deliveries},
+    repository::{accounts, challenges, deliveries, mail_delivery_history},
 };
 use crate::{
     ApplicationError, ApplicationResult,
@@ -9,7 +9,7 @@ use crate::{
     identity::{ChallengePurpose, MailDeliveryState},
 };
 use auth_core::token::{generate_secure_token, hash_token};
-use chrono::Duration;
+use chrono::{DateTime, Duration, Utc};
 use jobs::{Claim, HandlerFailure, TraceContext};
 use mail::{AuthenticationMail, MailPurpose, Mailer};
 use sea_orm::{DatabaseTransaction, TransactionTrait};
@@ -31,7 +31,7 @@ impl IdentityService {
         account: &account::Model,
         purpose: MailPurpose,
         trace: TraceContext,
-    ) -> ApplicationResult<()> {
+    ) -> ApplicationResult<Uuid> {
         let token = generate_secure_token();
         let token_hash = hash_token(&token);
         let challenge_purpose = challenge_purpose(purpose).ok_or(
@@ -49,7 +49,6 @@ impl IdentityService {
             None,
         )
         .await?;
-        let delivery_id = Uuid::now_v7();
         let mut action_url = self
             .settings
             .public_url
@@ -70,29 +69,15 @@ impl IdentityService {
             purpose,
             action_url: action_url.into(),
         };
-        let plaintext = serde_json::to_vec(&mail).map_err(ApplicationError::internal)?;
-        let ciphertext = self
-            .settings
-            .secret_keys
-            .encrypt(&delivery_context(delivery_id), &plaintext)?;
-        deliveries::insert_delivery(
+        self.enqueue_delivery(
             transaction,
-            delivery_id,
             account.id,
             Some(token_hash),
-            ciphertext,
+            &mail,
             expires_at,
-        )
-        .await?;
-        jobs::enqueue(
-            transaction,
-            Uuid::now_v7(),
-            AUTHENTICATION_MAIL_JOB,
-            &MailDeliveryJob { delivery_id },
             trace,
         )
-        .await?;
-        Ok(())
+        .await
     }
 
     pub(crate) async fn register_account_notification(
@@ -101,41 +86,71 @@ impl IdentityService {
         account: &account::Model,
         purpose: MailPurpose,
         trace: TraceContext,
-    ) -> ApplicationResult<()> {
+    ) -> ApplicationResult<Uuid> {
         if !matches!(purpose, MailPurpose::Welcome | MailPurpose::PasswordChanged) {
             return Err(ApplicationError::InvalidInput(
                 "invalid account notification purpose",
             ));
         }
-        let delivery_id = Uuid::now_v7();
         let mail = AuthenticationMail {
             recipient: account.email.clone(),
             application_name: self.settings.application_name.clone(),
             purpose,
             action_url: self.settings.public_url.to_string(),
         };
-        let ciphertext = self.settings.secret_keys.encrypt(
-            &delivery_context(delivery_id),
-            &serde_json::to_vec(&mail).map_err(ApplicationError::internal)?,
-        )?;
+        let expires_at = database_time(transaction).await? + Duration::hours(24);
+        self.enqueue_delivery(transaction, account.id, None, &mail, expires_at, trace)
+            .await
+    }
+
+    async fn enqueue_delivery(
+        &self,
+        transaction: &DatabaseTransaction,
+        account_id: Uuid,
+        challenge_hash: Option<String>,
+        mail: &AuthenticationMail,
+        expires_at: DateTime<Utc>,
+        trace: TraceContext,
+    ) -> ApplicationResult<Uuid> {
+        let delivery_id = Uuid::now_v7();
+        let job_id = Uuid::now_v7();
+        let plaintext = serde_json::to_vec(mail).map_err(ApplicationError::internal)?;
+        let ciphertext = self
+            .settings
+            .secret_keys
+            .encrypt(&delivery_context(delivery_id), &plaintext)?;
         deliveries::insert_delivery(
             transaction,
             delivery_id,
-            account.id,
-            None,
+            account_id,
+            challenge_hash,
             ciphertext,
-            database_time(transaction).await? + Duration::hours(24),
+            expires_at,
         )
         .await?;
         jobs::enqueue(
             transaction,
-            Uuid::now_v7(),
+            job_id,
             AUTHENTICATION_MAIL_JOB,
             &MailDeliveryJob { delivery_id },
             trace,
         )
         .await?;
-        Ok(())
+        let masked_recipient = mail
+            .recipient
+            .rsplit_once('@')
+            .map_or_else(|| "***".to_owned(), |(_, domain)| format!("***@{domain}"));
+        mail_delivery_history::insert(
+            transaction,
+            delivery_id,
+            job_id,
+            account_id,
+            mail.purpose.into(),
+            masked_recipient,
+            expires_at,
+        )
+        .await?;
+        Ok(delivery_id)
     }
 
     #[tracing::instrument(skip_all, fields(job_id = %claim.id, request_id = %claim.request_id))]
@@ -184,6 +199,12 @@ impl IdentityService {
                 code: "delivery_storage_failed",
                 retryable: true,
             })?;
+        mail_delivery_history::record_acceptance(&transaction, payload.delivery_id, now)
+            .await
+            .map_err(|_| HandlerFailure {
+                code: "delivery_storage_failed",
+                retryable: true,
+            })?;
         transaction.commit().await.map_err(|_| HandlerFailure {
             code: "delivery_storage_failed",
             retryable: true,
@@ -197,6 +218,9 @@ impl IdentityService {
     ) -> ApplicationResult<Option<AuthenticationMail>> {
         let transaction = self.database.begin().await?;
         let Some(delivery) = deliveries::find_delivery(&transaction, delivery_id).await? else {
+            let now = database_time(&transaction).await?;
+            mail_delivery_history::record_skip(&transaction, delivery_id, now).await?;
+            transaction.commit().await?;
             return Ok(None);
         };
         if delivery.state != MailDeliveryState::Pending {
@@ -206,8 +230,10 @@ impl IdentityService {
         let ciphertext = delivery.ciphertext.as_deref().ok_or_else(|| {
             ApplicationError::internal(anyhow::anyhow!("pending mail payload missing"))
         })?;
-        if delivery.expires_at <= database_time(&transaction).await? || account.is_none() {
+        let now = database_time(&transaction).await?;
+        if delivery.expires_at <= now || account.is_none() {
             deliveries::finish_delivery(&transaction, delivery_id, None).await?;
+            mail_delivery_history::record_skip(&transaction, delivery_id, now).await?;
             transaction.commit().await?;
             return Ok(None);
         }
@@ -237,6 +263,7 @@ impl IdentityService {
         };
         if !valid {
             deliveries::finish_delivery(&transaction, delivery_id, None).await?;
+            mail_delivery_history::record_skip(&transaction, delivery_id, now).await?;
             transaction.commit().await?;
             return Ok(None);
         }

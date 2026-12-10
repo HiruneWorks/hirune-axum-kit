@@ -96,6 +96,47 @@ recording it can resend. Reuse the delivery UUID in Message-ID. Do not assume th
 forces downstream deduplication. Action-token consumption remains single use.
 Account/challenge authority is checked again when the recipient uses the action.
 
+## Mail delivery history
+
+Global administrators can list delivery records at
+`GET /api/v1/admin/mail-deliveries`. The optional `account_id` filter selects an
+account by UUID. Use the `limit` and `cursor` parameters to page through the
+newest deliveries first. Use
+`GET /api/v1/admin/mail-deliveries/{delivery_id}` to poll one delivery by its UUID.
+Both operations recheck the administrator session and role in PostgreSQL.
+
+Records include the delivery UUID, account UUID, purpose, masked recipient,
+creation and expiry times, SMTP acceptance time, attempt count, last attempt
+time, the most recent error code, and the next scheduled retry time. The
+recipient hint shows the domain and masks the local part.
+
+The `status` field describes the most recent known state.
+
+| Status | Meaning |
+| --- | --- |
+| `queued` | The job is waiting for its first attempt. |
+| `processing` | A worker has a live claim. |
+| `recovering` | The worker lease or deadline elapsed. The queue is waiting to recover that claim. |
+| `retry_scheduled` | The job is pending after an attempt. `next_retry_at` is its next eligible time. |
+| `smtp_accepted` | The SMTP server accepted the message. |
+| `failed` | The job reached terminal failure. |
+| `skipped` | The worker determined the delivery was no longer eligible to send. |
+| `outcome_unknown` | The job completed without a recorded SMTP acceptance or skip. |
+
+Signup, verification, password reset, welcome, and password-change mail use the
+same delivery history. The application stores the metadata in the same
+transaction as its encrypted payload and queue job. Existing public
+authentication responses retain their account-enumeration protections. A
+feature that registers mail in its own authorized flow can use the assigned
+delivery UUID for status lookup.
+
+The metadata contains only the masked recipient and operational fields. Its
+lifetime follows the retained job and remains independent of the encrypted
+payload and link expiry. The cleanup defaults are 30 days after successful
+completion and 90 days after final failure. The database removes the delivery
+history when it removes the job. History starts with deliveries registered
+after this feature is deployed.
+
 ## Retention and maintenance
 
 `manage cleanup` removes expired authentication rows, finished jobs and their

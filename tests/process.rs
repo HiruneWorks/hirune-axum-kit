@@ -321,7 +321,10 @@ async fn signup_mail_login_cross_process_revocation_and_worker_restart() -> Resu
             .status(),
         StatusCode::UNAUTHORIZED
     );
-    use application::identity::entities::mail_delivery;
+    use application::identity::{
+        MailDeliveryPurpose,
+        entities::{mail_delivery, mail_delivery_history},
+    };
     let changed = received_mail(&client, &email, "Your password was changed").await?;
     ensure!(
         !changed["Text"].as_str().unwrap().contains(next_password),
@@ -341,6 +344,19 @@ async fn signup_mail_login_cross_process_revocation_and_worker_restart() -> Resu
         }
     })
     .await??;
+    let history = mail_delivery_history::Entity::find()
+        .filter(mail_delivery_history::Column::Purpose.eq(MailDeliveryPurpose::PasswordChanged))
+        .one(&database.connection)
+        .await?
+        .context("password-change delivery history missing")?;
+    ensure!(
+        history.smtp_accepted_at.is_some(),
+        "SMTP acceptance was not recorded"
+    );
+    ensure!(
+        history.masked_recipient == format!("***@{}", email.rsplit_once('@').unwrap().1),
+        "mail history did not mask the recipient"
+    );
     tokio::time::sleep(Duration::from_millis(300)).await;
     for process in [&mut first, &mut second, &mut worker, &mut replacement] {
         process.stop().await?;

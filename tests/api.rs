@@ -1,4 +1,7 @@
 mod support;
+
+#[path = "api/mail_deliveries.rs"]
+mod mail_deliveries;
 use axum::http::{StatusCode, header};
 use axum_test::TestServer;
 use kit::{bootstrap::bootstrap, http::build_router};
