@@ -57,23 +57,6 @@ services:
       - postgres_socket:/var/run/postgresql
     depends_on:
       postgres: {condition: service_healthy}
-  meilisearch:
-    image: getmeili/meilisearch:v1.59.0
-    env_file: ["../../.envs/.${DEPLOY_ENV}/data-services/meilisearch.env"]
-    restart: unless-stopped
-    ports:
-      - "${DATA_BIND_ADDRESS}:${MEILISEARCH_PORT:?Set MEILISEARCH_PORT}:7700"
-    volumes: [meilisearch_data:/meili_data]
-    networks: [data]
-    mem_limit: 2g
-    healthcheck:
-      test: [CMD-SHELL, 'curl --fail --silent http://localhost:7700/health > /dev/null']
-      interval: 2s
-      timeout: 5s
-      retries: 60
-    logging:
-      driver: json-file
-      options: {max-size: 10m, max-file: "3"}
   restore:
     <<: *database
     profiles: [recovery]
@@ -93,7 +76,6 @@ volumes:
   postgres_data:
     name: ${POSTGRES_DATA_VOLUME:?Set POSTGRES_DATA_VOLUME}
   postgres_socket: {}
-  meilisearch_data: {}
   recovery_data:
     name: ${DATA_RESTORE_VOLUME:-hirune-unused-recovery-volume}
     external: true

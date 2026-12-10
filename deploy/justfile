@@ -50,6 +50,21 @@ data-services-status environment:
 data-services-logs environment service="postgres":
     cargo xtask data-services logs "$1" "$2"
 
+meilisearch-check environment:
+    cargo xtask meilisearch check "$1"
+
+meilisearch-up environment:
+    cargo xtask meilisearch up "$1"
+
+meilisearch-down environment:
+    cargo xtask meilisearch down "$1"
+
+meilisearch-status environment:
+    cargo xtask meilisearch status "$1"
+
+meilisearch-logs environment:
+    cargo xtask meilisearch logs "$1"
+
 backup environment type="incr":
     cargo xtask data-services backup "$1" "$2"
 

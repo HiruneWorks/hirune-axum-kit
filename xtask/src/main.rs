@@ -37,7 +37,12 @@ fn main() -> Result<()> {
         Some("test-deployment") => deployment::verify(),
         Some("test-production") => production::verify(),
         Some("deploy-k3s") => kubernetes::from_arguments(),
-        Some("data-services") => data_services::from_arguments(),
+        Some("data-services") => {
+            data_services::from_arguments(data_services::DataService::Postgres)
+        }
+        Some("meilisearch") => {
+            data_services::from_arguments(data_services::DataService::Meilisearch)
+        }
         Some("test-k3s") => kubernetes_test::verify(),
         Some("test-data-services") => {
             crate::run(Command::new("python3").arg("compose/data-services/verify.py"))
@@ -46,7 +51,7 @@ fn main() -> Result<()> {
         Some("load-test-local") => infrastructure::run_load_test(),
         Some("template-check") => template::verify(root),
         _ => anyhow::bail!(
-            "usage: cargo xtask <init|check|openapi|test-db|test-job-load|test-api|test-process|test-files|test-content|test-deployment|test-production|test-data-services|data-services <action> <dev|prod>|deploy-k3s <action> <dev|prod>|test-k3s|load-test|load-test-local|template-check>"
+            "usage: cargo xtask <init|check|openapi|test-db|test-job-load|test-api|test-process|test-files|test-content|test-deployment|test-production|test-data-services|data-services <action> <dev|prod>|meilisearch <action> <dev|prod>|deploy-k3s <action> <dev|prod>|test-k3s|load-test|load-test-local|template-check>"
         ),
     }
 }

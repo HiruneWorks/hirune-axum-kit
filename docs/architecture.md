@@ -12,8 +12,9 @@ and jobs. Neither process requires sticky routing or in-memory authority.
 Migration and management commands are explicit one-off processes.
 The optional [data profile](../deploy/data-services/README.md) keeps PostgreSQL,
 Meilisearch, and pgBackRest in Docker Compose outside k3s, including on the same
-Linux machine. Data volumes and backup recovery have a separate lifecycle from
-application Pods.
+Linux machine. The PostgreSQL stack owns backups and recovery. Meilisearch has
+its own Compose lifecycle, so search startup and upgrades do not interrupt
+PostgreSQL backups. Both stacks run independently of application Pods.
 The k3s ingress gateways share disposable Valkey counters for broad IP protection.
 Authentication and strict API accounting remain in PostgreSQL. Application
 processes do not connect to Valkey. See the [deployment contract](../deploy/k3s/README.md#shared-edge-limits).

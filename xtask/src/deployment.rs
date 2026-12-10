@@ -1,3 +1,4 @@
+use crate::data_services::{DataService, DataServicesDeployment};
 use crate::kubernetes_environment::{Deployment, Environment, copy_directory};
 use anyhow::{Context, Result, ensure};
 use base64::Engine;
@@ -29,7 +30,7 @@ pub fn verify() -> Result<()> {
                 .join("data-services"),
             &root.join(format!(".envs/.{}/data-services", environment.name())),
         )?;
-        let data = crate::data_services::DataServicesDeployment::load(root, environment)?;
+        let data = DataServicesDeployment::load(root, environment, DataService::Postgres)?;
         let rendered = data
             .compose(&["--profile", "recovery", "config", "--format", "json"])
             .env_remove("DATA_BUILD_CA_FILE")
@@ -38,6 +39,10 @@ pub fn verify() -> Result<()> {
         ensure!(rendered.status.success(), "data Compose render failed");
         let rendered: Value = serde_json::from_slice(&rendered.stdout)?;
         let services = &rendered["services"];
+        ensure!(
+            services["meilisearch"].is_null(),
+            "PostgreSQL Compose owned the search service"
+        );
         for name in ["postgres", "backup-scheduler", "restore", "recovery-check"] {
             ensure!(
                 services[name].get("build").is_none()
@@ -83,12 +88,10 @@ pub fn verify() -> Result<()> {
             default_ca.starts_with(build_context) && fs::metadata(default_ca)?.len() == 0,
             "default build CA must be empty and inside the build context"
         );
-        for name in ["postgres", "meilisearch"] {
-            ensure!(
-                services[name]["ports"][0]["host_ip"] == "10.0.0.10",
-                "data ports lost their private binding"
-            );
-        }
+        ensure!(
+            services["postgres"]["ports"][0]["host_ip"] == "10.0.0.10",
+            "PostgreSQL lost its private binding"
+        );
         let scheduler = &services["backup-scheduler"];
         ensure!(
             scheduler["user"] == "postgres" && scheduler["read_only"] == true,
@@ -106,11 +109,40 @@ pub fn verify() -> Result<()> {
                     .any(|v| v["target"] == "/var/lib/postgresql" && v["read_only"] == true)),
             "scheduler data access must be read-only"
         );
+
+        let search = DataServicesDeployment::load(root, environment, DataService::Meilisearch)?;
+        let rendered = search
+            .compose(&["config", "--format", "json"])
+            .current_dir(root)
+            .output()?;
+        ensure!(
+            rendered.status.success(),
+            "Meilisearch Compose render failed"
+        );
+        let rendered: Value = serde_json::from_slice(&rendered.stdout)?;
+        let services = rendered["services"]
+            .as_object()
+            .context("search services missing")?;
+        ensure!(
+            services.len() == 1 && services.contains_key("meilisearch"),
+            "search Compose must own only Meilisearch"
+        );
+        let meilisearch = &services["meilisearch"];
+        ensure!(
+            meilisearch["image"] == search.values["MEILISEARCH_IMAGE"]
+                && meilisearch["ports"][0]["host_ip"] == "10.0.0.10",
+            "Meilisearch lost its selected image or private binding"
+        );
+        ensure!(
+            rendered["volumes"]["meilisearch_data"]["name"]
+                == format!("{}_meilisearch_data", data.project),
+            "search lost the existing project's volume name"
+        );
     }
     let dev = Deployment::load(root, Environment::Dev)?;
     let dev_data_path = root.join(".envs/.dev/data-services/data.env");
     let original_data = fs::read_to_string(&dev_data_path)?;
-    let dev_data = crate::data_services::DataServicesDeployment::load(root, Environment::Dev)?;
+    let dev_data = DataServicesDeployment::load(root, Environment::Dev, DataService::Postgres)?;
     let original_image = dev_data.values["POSTGRES_IMAGE"].clone();
     for image in [
         "",
@@ -126,7 +158,7 @@ pub fn verify() -> Result<()> {
             original_data.replace(&original_image, image),
         )?;
         ensure!(
-            crate::data_services::DataServicesDeployment::load(root, Environment::Dev).is_err(),
+            DataServicesDeployment::load(root, Environment::Dev, DataService::Postgres).is_err(),
             "unversioned or invalid PostgreSQL image was accepted"
         );
     }
@@ -139,7 +171,7 @@ pub fn verify() -> Result<()> {
             original_data.replace(&original_image, &image),
         )?;
         ensure!(
-            crate::data_services::DataServicesDeployment::load(root, Environment::Dev).is_ok(),
+            DataServicesDeployment::load(root, Environment::Dev, DataService::Postgres).is_ok(),
             "explicit PostgreSQL version or digest was rejected"
         );
     }
@@ -149,7 +181,7 @@ pub fn verify() -> Result<()> {
         format!("{original_data}\nDEPLOY_ENV=prod\n"),
     )?;
     ensure!(
-        crate::data_services::DataServicesDeployment::load(root, Environment::Dev).is_err(),
+        DataServicesDeployment::load(root, Environment::Dev, DataService::Postgres).is_err(),
         "data environment selector was overridden"
     );
     fs::write(&dev_data_path, original_data)?;
@@ -160,7 +192,7 @@ pub fn verify() -> Result<()> {
         original_prod_data.replace("hirune-prod-postgres", "hirune-dev-postgres"),
     )?;
     ensure!(
-        crate::data_services::DataServicesDeployment::load(root, Environment::Prod).is_err(),
+        DataServicesDeployment::load(root, Environment::Prod, DataService::Postgres).is_err(),
         "dev and prod shared a data volume"
     );
     fs::write(&prod_data_path, original_prod_data)?;
