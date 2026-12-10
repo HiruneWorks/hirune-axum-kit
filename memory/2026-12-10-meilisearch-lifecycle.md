@@ -19,9 +19,19 @@
 
 ## Validation
 
-- The work starts from PostgreSQL 19 compatibility on `main` at `24d1132`.
-- Repository and disposable service checks are tracked in the pull request.
+- Formatting, four xtask tests, strict xtask Clippy, and `cargo xtask
+  test-deployment` passed.
+- The data-services fixture passed on PostgreSQL 19 with a disposable encrypted
+  repository and a local migration binary. It checked full and differential
+  backups, latest and point-in-time recovery, and an incremental backup from
+  the same scheduler container during failed Meilisearch startup.
+- A disposable adoption check reused a legacy Compose search volume and read
+  the original document. A separate check ran the new `just` commands with
+  only the selected service's settings and confirmed that database stop left
+  search running.
+- The fixtures used local Docker. No provider or deployment was changed.
 
 ## Remaining work
 
-- Confirm the branch's container and recovery checks.
+- Hosted release-image and two-node acceptance are tracked in
+  [PR #78](https://github.com/HiruneWorks/hirune-axum-kit/pull/78).

@@ -156,7 +156,8 @@ For an existing environment, set `MEILISEARCH_IMAGE` in its `data.env` to the
 image that currently serves its volume. Find that image in the running
 `<project>-meilisearch-1` container configuration. Keep `DATA_PROJECT_NAME` and
 leave `MEILISEARCH_DATA_VOLUME` empty to reuse `<project>_meilisearch_data`.
-The new Compose file reuses the same project and container service name.
+The first `meilisearch-up` replaces the search container to attach it to its
+own network. The replacement mounts the same data volume.
 
 Use `just meilisearch-status prod`, `just meilisearch-logs prod`, and
 `just meilisearch-down prod` to inspect or stop search. To stop all local data
@@ -166,9 +167,11 @@ Check the [Meilisearch upgrade guide](https://www.meilisearch.com/docs/learn/upd
 before changing the image. Even minor versions can reject an existing data
 volume. For a rebuild, record the previous image and volume, select a new
 `MEILISEARCH_DATA_VOLUME`, then start the new image. Initialize and rebuild the
-indexes from PostgreSQL. Verify the required search results before restoring
-search traffic. Keep the previous image and volume for rollback. To roll back,
-restore both settings and run `meilisearch-up` again.
+indexes from PostgreSQL. Run `just manage prod initialize-integrations` and use
+`just manage prod repair-search` to enqueue batches for the worker. Wait for the
+jobs and verify the required search results before restoring search traffic.
+Keep the previous image and volume for rollback. To roll back, restore both
+settings and run `meilisearch-up` again.
 
 The two Compose files share an environment project. Use the operator commands
 for each service so that Compose treats the other service's containers as
