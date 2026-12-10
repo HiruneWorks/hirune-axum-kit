@@ -21,10 +21,11 @@ mod workflows;
 
 const NAMESPACE: &str = "hirune-prod";
 const NODE_IMAGE: &str = "rancher/k3s:v1.37.1-k3s1";
+const POSTGRES_IMAGE: &str = "postgres:19-alpine";
 const IMAGES: &[&str] = &[
     "apache/apisix:3.19.0-debian",
     "valkey/valkey:9.1.2-alpine",
-    "postgres:18-alpine",
+    POSTGRES_IMAGE,
     "axllent/mailpit:v1.31.5",
     "python:3.14-alpine",
     "chrislusf/seaweedfs:4.48",
@@ -941,7 +942,7 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
         for (name, image, port, env) in [
             (
                 "postgres",
-                "postgres:18-alpine",
+                POSTGRES_IMAGE,
                 5432,
                 json!([
                 {"name":"POSTGRES_USER","value":"bootstrap"},{"name":"POSTGRES_DB","value":"postgres"},

@@ -1,11 +1,12 @@
 # syntax=docker/dockerfile:1
 FROM postgres:19.0-alpine
+ENV PGBACKREST_PG1_PATH=$PGDATA
 RUN --mount=type=secret,id=proxy_ca \
     if [ -s /run/secrets/proxy_ca ]; then \
       cat /etc/ssl/cert.pem /run/secrets/proxy_ca > /tmp/build-ca.pem; \
       export SSL_CERT_FILE=/tmp/build-ca.pem; \
     fi; \
-    apk add --no-cache pgbackrest python3 && rm -f /tmp/build-ca.pem
+    apk add --no-cache 'pgbackrest>=2.60.1' python3 && rm -f /tmp/build-ca.pem
 COPY compose/data-services/pgbackrest.conf /etc/pgbackrest/pgbackrest.conf
 COPY compose/data-services/bootstrap.sh /docker-entrypoint-initdb.d/10-hirune-roles.sh
 COPY compose/data-services/backup_scheduler.py /usr/local/bin/backup_scheduler.py

@@ -43,7 +43,7 @@ def verify(image):
             settings.write_text("".join(f"{key}={value}\n" for key, value in values.items()))
             settings.chmod(0o600)
             command("docker", "run", "--detach", "--name", database, "--network", name,
-                    "--env", "POSTGRES_PASSWORD", "--env", "POSTGRES_DB=arm64", "postgres:18.6-alpine",
+                    "--env", "POSTGRES_PASSWORD", "--env", "POSTGRES_DB=arm64", "postgres:19-alpine",
                     environment={**os.environ, "POSTGRES_PASSWORD": password})
             containers.append(database)
             for _ in range(60):
