@@ -1,18 +1,18 @@
 use super::support;
 use anyhow::Context;
-use application::{
-    database::database_time,
-    identity::{
-        IdentityService, LoginOutcome, MfaProof,
-        entities::{mail_delivery, mail_delivery_history},
-    },
+use application::identity::{
+    IdentityService, LoginOutcome, MfaProof,
+    entities::{mail_delivery, mail_delivery_history},
 };
 use axum::http::{StatusCode, header};
 use axum_test::TestServer;
-use chrono::Duration;
+use chrono::DateTime;
 use jobs::{TraceContext, entities::job};
 use kit::{bootstrap::bootstrap, http::build_router};
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, sea_query::Expr};
+use sea_orm::{
+    ColumnTrait, EntityTrait, QueryFilter,
+    sea_query::{Expr, Func},
+};
 use serde_json::Value;
 use test_support::{TEST_PASSWORD, TestDatabase};
 use uuid::Uuid;
@@ -65,12 +65,11 @@ async fn delivery_output(server: &TestServer, authorization: &str, id: Uuid) -> 
 }
 
 async fn expire_payload(database: &TestDatabase, delivery_id: Uuid) -> anyhow::Result<()> {
-    let now = database_time(&database.connection).await?;
     mail_delivery::Entity::update_many()
         .filter(mail_delivery::Column::Id.eq(delivery_id))
         .col_expr(
             mail_delivery::Column::ExpiresAt,
-            Expr::value(now - Duration::minutes(1)),
+            Expr::value(DateTime::UNIX_EPOCH),
         )
         .exec(&database.connection)
         .await?;
@@ -78,10 +77,12 @@ async fn expire_payload(database: &TestDatabase, delivery_id: Uuid) -> anyhow::R
 }
 
 async fn make_retry_ready(database: &TestDatabase, job_id: Uuid) -> anyhow::Result<()> {
-    let now = database_time(&database.connection).await?;
     job::Entity::update_many()
         .filter(job::Column::Id.eq(job_id))
-        .col_expr(job::Column::AvailableAt, Expr::value(now))
+        .col_expr(
+            job::Column::AvailableAt,
+            Func::cust("clock_timestamp").into(),
+        )
         .exec(&database.connection)
         .await?;
     Ok(())

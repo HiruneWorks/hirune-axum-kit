@@ -1,5 +1,7 @@
 # Milestones
 
+- [2026-12-10 — Administrator mail delivery history](2026-12-10-mail-delivery-history.md) covers operator-only status lookup and job-backed retention.
+
 - [2026-12-10 — Independent Meilisearch lifecycle](2026-12-10-meilisearch-lifecycle.md): separate search operation and version selection with retained data volumes and backup isolation.
 
 - [2026-12-10 — PostgreSQL 19 CI compatibility](2026-12-10-postgresql-19-ci.md): image-derived pgBackRest path, PostgreSQL 19 fixtures, and local logical and physical recovery checks.
