@@ -18,8 +18,9 @@ The production manifests do not install PostgreSQL or allocate a database PVC.
 Provision persistent storage, database grants, backups, and recovery separately.
 A managed PostgreSQL service uses the same connection settings. For one Linux
 machine, the [data profile](data-services/README.md) runs PostgreSQL, Meilisearch, and a
-pgBackRest scheduler beside k3s. Its data volumes and off-host backups have a
-separate lifecycle from application rollout.
+pgBackRest scheduler beside k3s. Use `data-services-up` for PostgreSQL and
+backups, and `meilisearch-up` for optional search. Both run independently of
+application rollout.
 
 ## Environments and commands
 

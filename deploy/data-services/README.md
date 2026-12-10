@@ -2,8 +2,9 @@
 
 This optional profile runs PostgreSQL 19, Meilisearch, and a pgBackRest backup
 scheduler with Docker Compose. The same Linux machine can also run k3s.
-Application `up`, rolling, drain, and `down` commands still target Kubernetes.
-They do not upgrade or stop these data services.
+Application `up`, rolling, drain, and `down` commands target Kubernetes.
+The `data-services-*` commands manage PostgreSQL and its backups.
+The `meilisearch-*` commands manage optional search on its own Compose file.
 
 PostgreSQL has pgBackRest in its image for continuous WAL archiving. The separate
 non-root scheduler reads the same data volume read-only and uses a shared Unix
@@ -19,8 +20,9 @@ rollouts; off-host backups provide recovery after machine or disk loss.
 Install Docker Engine with Compose v2, Rust, and just. Copy the dev/prod examples
 to ignored `.envs/.dev/` and `.envs/.prod/`. Each `data-services/` directory contains:
 
-- `data.env`: explicit Docker context, project, published `POSTGRES_IMAGE`, private
-  bind address, distinct ports, PostgreSQL volume name, and the UTC backup hour.
+- `data.env`: Docker context, project, private bind address, service ports, data
+  volumes, and the UTC backup hour. Pin PostgreSQL with `POSTGRES_IMAGE` and
+  optional search with `MEILISEARCH_IMAGE`. Both accept a version tag or digest.
 - `postgres.env`: bootstrap and separate schema-owner, runtime, and maintenance
   passwords. Use independent random URL-safe passwords. Keep `POSTGRES_USER`
   and `POSTGRES_DB` set to `postgres`.
@@ -51,11 +53,9 @@ The profile does not change host firewall rules automatically.
 
 The example limits PostgreSQL and Meilisearch to 2 GiB each and the backup
 scheduler to 512 MiB. Reserve memory and disk I/O for k3s, both environments,
-surge Pods, indexing, and backups. Tune from measurements. The PostgreSQL volume
-must live on the intended persistent Docker data disk. This profile never removes
-data volumes through its operator commands. Major PostgreSQL or Meilisearch
-upgrades need their documented migration procedures; changing an image tag is
-not a data upgrade plan.
+surge Pods, indexing, and backups. Tune from measurements. Store data volumes on
+the intended persistent Docker disk. The stop commands retain the volumes.
+Follow the database's documented migration procedure for major PostgreSQL upgrades.
 
 ## Publish and select the PostgreSQL image
 
@@ -103,12 +103,21 @@ just data-services-up prod
 just backup-info prod
 ```
 
-`data-services-up` pulls the selected images before changing containers. It stops
-the backup scheduler and starts PostgreSQL and Meilisearch without building.
-It creates and checks the pgBackRest stanza, takes an initial full backup if none exists,
-then starts the scheduler. Repository failure stops this setup command. A running
-PostgreSQL can remain healthy during later archive failures; monitor backups
-separately. Do not delete a stanza to resolve an error without a recovery plan.
+`data-services-up` pulls the PostgreSQL image, stops the backup scheduler, and
+starts PostgreSQL. It creates and checks the pgBackRest stanza, takes an initial
+full backup if none exists, then starts the scheduler. Repository failure stops
+this setup command. Monitor backups separately from database health. Keep the
+stanza and inspect the failure before planning recovery.
+
+If this environment uses local search, also run:
+
+```sh
+just meilisearch-check prod
+just meilisearch-up prod
+```
+
+`meilisearch-up` pulls the pinned search image and waits for search to become
+healthy. It can run while PostgreSQL and the backup scheduler are running.
 
 Configure the matching Kubernetes overlay:
 
@@ -118,10 +127,11 @@ Configure the matching Kubernetes overlay:
 2. Set `MIGRATION_DATABASE_URL` to the schema-owner connection. In the same
    `k3s/migration.env`, set `MIGRATION_RUNTIME_ROLE=runtime` and
    `MIGRATION_MAINTENANCE_ROLE=maintenance`.
-3. Set `MEILISEARCH_URL=http://<private-address>:<selected-port>` and
+3. If this environment uses local search, set
+   `MEILISEARCH_URL=http://<private-address>:<selected-port>` and
    `MEILISEARCH_ALLOW_HTTP=true` in `k3s/app.env`. Put the matching
    `MEILISEARCH_API_KEY` in `k3s/secrets.env`.
-4. Run `just check prod`, then `just up prod`. Initialize configured search with
+4. Run `just check prod`, then `just up prod`. If search is configured, run
    `just manage prod initialize-integrations`.
 
 These direct same-host connections use the private host network. The stock data
@@ -139,6 +149,33 @@ grants until that step runs. Existing DDL authority or inherited/PUBLIC privileg
 that violate this contract cause deployment to fail. Application Pods never
 receive bootstrap or schema-owner credentials. Leave both grant-role settings
 empty when another operator manages permissions externally.
+
+## Search operation
+
+For an existing environment, set `MEILISEARCH_IMAGE` in its `data.env` to the
+image that currently serves its volume. Find that image in the running
+`<project>-meilisearch-1` container configuration. Keep `DATA_PROJECT_NAME` and
+leave `MEILISEARCH_DATA_VOLUME` empty to reuse `<project>_meilisearch_data`.
+The first `meilisearch-up` replaces the search container to attach it to its
+own network. The replacement mounts the same data volume.
+
+Use `just meilisearch-status prod`, `just meilisearch-logs prod`, and
+`just meilisearch-down prod` to inspect or stop search. To stop all local data
+services, run both `meilisearch-down` and `data-services-down`.
+
+Check the [Meilisearch upgrade guide](https://www.meilisearch.com/docs/learn/update_and_migration/updating)
+before changing the image. Even minor versions can reject an existing data
+volume. For a rebuild, record the previous image and volume, select a new
+`MEILISEARCH_DATA_VOLUME`, then start the new image. Initialize and rebuild the
+indexes from PostgreSQL. Run `just manage prod initialize-integrations` and use
+`just manage prod repair-search` to enqueue batches for the worker. Wait for the
+jobs and verify the required search results before restoring search traffic.
+Keep the previous image and volume for rollback. To roll back, restore both
+settings and run `meilisearch-up` again.
+
+The two Compose files share an environment project. Use the operator commands
+for each service so that Compose treats the other service's containers as
+independent members of the project.
 
 ## Backup operation
 
@@ -235,7 +272,9 @@ Run `just test-data-services` with Docker and Python 3. The disposable acceptanc
 uses the actual production Compose/image and an encrypted local repository. It
 checks role restrictions, full/differential backup, read-only non-root scheduling,
 latest recovery, point-in-time recovery, live-volume rejection, PostgreSQL restart,
-and authenticated Meilisearch persistence after container replacement. CI uses
+and authenticated Meilisearch persistence after container replacement. It also
+forces search startup to fail and takes an incremental backup from the same
+running scheduler while search is down. CI uses
 the canonical release migration executable. This test does not contact real
 S3/R2, change production data, verify the target host firewall, or establish host
 failover. Rehearse provider access and recovery on the chosen infrastructure.

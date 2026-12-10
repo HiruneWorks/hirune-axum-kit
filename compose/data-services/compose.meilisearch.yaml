@@ -1,0 +1,26 @@
+name: ${DATA_PROJECT_NAME:?Set DATA_PROJECT_NAME}
+
+services:
+  meilisearch:
+    image: ${MEILISEARCH_IMAGE:?Set MEILISEARCH_IMAGE to a version tag or digest}
+    env_file: ["../../.envs/.${DEPLOY_ENV:?Select dev or prod}/data-services/meilisearch.env"]
+    restart: unless-stopped
+    ports:
+      - "${DATA_BIND_ADDRESS:?Select a private node address}:${MEILISEARCH_PORT:?Set MEILISEARCH_PORT}:7700"
+    volumes: [meilisearch_data:/meili_data]
+    networks: [search]
+    mem_limit: 2g
+    healthcheck:
+      test: [CMD-SHELL, 'curl --fail --silent http://localhost:7700/health > /dev/null']
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+
+networks:
+  search: {}
+volumes:
+  meilisearch_data:
+    name: ${MEILISEARCH_DATA_VOLUME:-${DATA_PROJECT_NAME}_meilisearch_data}

@@ -74,39 +74,48 @@ def verify(root):
     postgres_image = os.environ.get("DATA_TEST_POSTGRES_IMAGE")
     build_postgres = not postgres_image
     postgres_image = postgres_image or PROJECT + "-postgres:local"
-    (profile / "data.env").write_text(f"DATA_PROJECT_NAME={PROJECT}\nDATA_BIND_ADDRESS=127.0.0.1\nPOSTGRES_PORT={pg_port}\nMEILISEARCH_PORT={meili_port}\nPOSTGRES_DATA_VOLUME={data_volume}\nBACKUP_HOUR_UTC=3\n")
+    with (profile / "data.env").open("a") as settings:
+        settings.write(f"\nDATA_DOCKER_CONTEXT=default\nDATA_PROJECT_NAME={PROJECT}\nDATA_BIND_ADDRESS=127.0.0.1\nPOSTGRES_PORT={pg_port}\nMEILISEARCH_PORT={meili_port}\nPOSTGRES_DATA_VOLUME={data_volume}\nBACKUP_HOUR_UTC=3\n")
     master_key = secrets.token_urlsafe(32)
     database_environment = {"POSTGRES_USER": "postgres", "POSTGRES_DB": "postgres", "APPLICATION_DATABASE": database, **passwords}
     repository_environment = {"PGBACKREST_REPO1_TYPE": "posix", "PGBACKREST_REPO1_PATH": "/backup", "PGBACKREST_REPO1_CIPHER_TYPE": "aes-256-cbc", "PGBACKREST_REPO1_CIPHER_PASS": secrets.token_urlsafe(32)}
     search_environment = {"MEILI_ENV": "production", "MEILI_NO_ANALYTICS": "true", "MEILI_MASTER_KEY": master_key}
-    environment = {**os.environ, "DEPLOY_ENV": "prod", "POSTGRES_IMAGE": postgres_image, **database_environment, **repository_environment, **search_environment}
+    environment = {**os.environ, "DEPLOY_ENV": "prod", "POSTGRES_IMAGE": postgres_image,
+                   "COMPOSE_REMOVE_ORPHANS": "0", "COMPOSE_IGNORE_ORPHANS": "1",
+                   **database_environment, **repository_environment, **search_environment}
     # Compose inherits fixture credentials from the process; files contain names only.
     service_variables = {
         "postgres": [*database_environment, *repository_environment],
         "backup-scheduler": list(repository_environment),
         "restore": list(repository_environment),
         "recovery-check": list(repository_environment),
-        "meilisearch": list(search_environment),
     }
     override = root / "fixture.yaml"
     override.write_text("services:\n" + "".join(
         f"  {name}:\n    env_file: !reset []\n    environment:\n" + "".join(f"      {variable}:\n" for variable in variables)
-        + ("    volumes: [fixture_backup:/backup]\n    pull_policy: never\n" if name != "meilisearch" else "")
+        + "    volumes: [fixture_backup:/backup]\n    pull_policy: never\n"
         for name, variables in service_variables.items()
     ) + "volumes:\n  fixture_backup: {}\n")
+    search_override = root / "search-fixture.yaml"
+    search_override.write_text("services:\n  meilisearch:\n    env_file: !reset []\n    environment:\n"
+                               + "".join(f"      {variable}:\n" for variable in search_environment))
     fixture_secrets = [*passwords.values(), master_key, repository_environment["PGBACKREST_REPO1_CIPHER_PASS"]]
-    for path in [*profile.glob("*.env"), override]:
+    for path in [*profile.glob("*.env"), override, search_override]:
         assert all(secret not in path.read_text() for secret in fixture_secrets), "Fixture configuration contains a generated secret"
     if environment.get("CODEX_PROXY_CERT"):
         public_ca = root / "build-proxy-ca.pem"
         shutil.copyfile(environment["CODEX_PROXY_CERT"], public_ca)
         environment["DATA_BUILD_CA_FILE"] = str(public_ca)
-    base = ["docker", "compose", "--project-name", PROJECT, "--env-file", str(profile / "data.env"), "-f", str(root / "compose/data-services/compose.yaml")]
-    base += ["-f", str(override)]
+    project = ["docker", "compose", "--project-name", PROJECT, "--env-file", str(profile / "data.env")]
+    base = project + ["-f", str(root / "compose/data-services/compose.yaml"), "-f", str(override)]
+    search_base = project + ["-f", str(root / "compose/data-services/compose.meilisearch.yaml"), "-f", str(search_override)]
     recovery_volumes = []
 
     def compose(*arguments, success=True, extra_env=None):
         return execute(base + list(arguments), env={**environment, **(extra_env or {})}, success=success)
+
+    def search_compose(*arguments, success=True, extra_env=None):
+        return execute(search_base + list(arguments), env={**environment, **(extra_env or {})}, success=success)
 
     def sql(statement, role="postgres", service="postgres", name=database, success=True):
         return execute(base + ["exec", "-T", "--user", "postgres", service, "psql", "-X", "-h", "/tmp" if service == "recovery-check" else "/var/run/postgresql", "-U", role, "-d", name, "-v", "ON_ERROR_STOP=1", "-At"], env=environment, text=statement, success=success)
@@ -135,7 +144,7 @@ def verify(root):
         environment["POSTGRES_IMAGE"] = image_id
         print("Data-service acceptance uses PostgreSQL image " + postgres_image + " (" + image_id + ")", flush=True)
         compose("run", "--rm", "--no-deps", "--user", "root", "--entrypoint", "sh", "postgres", "-c", "mkdir -p /backup && chown postgres:postgres /backup")
-        compose("up", "-d", "--wait", "postgres", "meilisearch")
+        compose("up", "-d", "--wait", "postgres")
         pgbackrest("stanza-create")
         pgbackrest("check")
         migration_environment = {**environment, "MIGRATION_RUNTIME_ROLE": "runtime", "MIGRATION_MAINTENANCE_ROLE": "maintenance"}
@@ -211,6 +220,7 @@ def verify(root):
         compose("restart", "postgres")
         compose("up", "-d", "--wait", "postgres")
         assert sql("SELECT count(*) FROM backup_probe").stdout.strip() == "2"
+        search_compose("up", "-d", "--wait", "meilisearch")
         assert search("GET", "/indexes", authenticated=False)[0] in [401, 403]
         status, task = search("POST", "/indexes", {"uid": "persistence", "primaryKey": "id"})
         assert status == 202
@@ -219,15 +229,33 @@ def verify(root):
             while search("GET", "/tasks/" + str(task["taskUid"]))[1]["status"] != "succeeded":
                 assert time.monotonic() < deadline, "Search indexing did not complete"
                 time.sleep(0.2)
-        compose("up", "-d", "--force-recreate", "--wait", "meilisearch")
+        running = {service: compose("ps", "-q", service).stdout.strip()
+                   for service in ("postgres", "backup-scheduler")}
+        assert all(running.values()), "PostgreSQL and its scheduler must be running before testing search"
+        # An invalid production key prevents only Meilisearch from starting.
+        failed = search_compose("up", "-d", "--wait", "--wait-timeout", "20", "meilisearch",
+                                success=False, extra_env={"MEILI_MASTER_KEY": "x"})
+        assert failed.returncode, "Meilisearch started with an invalid production key"
+        for service, container in running.items():
+            assert compose("ps", "-q", service).stdout.strip() == container, f"Search failure affected {service}"
+        history = json.loads(pgbackrest("--output=json", "info").stdout)
+        before = {backup["label"] for backup in history[0]["backup"]}
+        compose("exec", "-T", "backup-scheduler", "pgbackrest", "--stanza=db", "--type=incr", "backup")
+        history = json.loads(pgbackrest("--output=json", "info").stdout)
+        assert any(backup["type"] == "incr" and backup["label"] not in before
+                   for backup in history[0]["backup"]), "No incremental backup was recorded during the search outage"
+        search_compose("up", "-d", "--wait", "meilisearch")
         assert search("GET", "/indexes/persistence/documents/survives")[0] == 200
-        print("PostgreSQL restart and authenticated Meilisearch replacement retained persistent state.")
+        print("PostgreSQL restart retained data. A failed Meilisearch startup left PostgreSQL and its scheduler running.")
+        print("The same scheduler container completed an incremental backup during the search outage. Meilisearch recovery retained the indexed document.")
     except BaseException:
         logs = compose("--profile", "recovery", "logs", "--tail", "35", success=False).stdout
         print(logs)
+        print(search_compose("logs", "meilisearch", "--tail", "35", success=False).stdout)
         raise
     finally:
-        compose("--profile", "recovery", "down", "--volumes", "--remove-orphans", success=False)
+        search_compose("down", "--volumes", success=False)
+        compose("--profile", "recovery", "down", "--volumes", success=False)
         for volume in recovery_volumes:
             execute(["docker", "volume", "rm", volume], success=False)
         if build_postgres:

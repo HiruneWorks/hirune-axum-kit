@@ -1,5 +1,7 @@
 # Milestones
 
+- [2026-12-10 — Independent Meilisearch lifecycle](2026-12-10-meilisearch-lifecycle.md): separate search operation and version selection with retained data volumes and backup isolation.
+
 - [2026-12-10 — PostgreSQL 19 CI compatibility](2026-12-10-postgresql-19-ci.md): image-derived pgBackRest path, PostgreSQL 19 fixtures, and local logical and physical recovery checks.
 
 - [2026-11-11 Gateway readiness recovery](2026-11-11-gateway-readiness-recovery.md): issue #47 fixes shared transient HTML gateway errors and waits for every gateway before disabling maintenance. The exact failure reproduces before the fix; all four xtask tests, strict Clippy, formatting, shell syntax, and deployment configuration checks pass locally. Hosted CI remains separate.
