@@ -6,7 +6,7 @@ use axum::http::{StatusCode, header};
 use axum_test::TestServer;
 use kit::{bootstrap::bootstrap, http::build_router};
 use serde_json::{Value, json};
-use test_support::{TEST_PASSWORD, TestDatabase};
+use test_support::{TestDatabase, test_password};
 
 #[tokio::test]
 #[ignore = "requires PostgreSQL; run just test-api"]
@@ -31,7 +31,7 @@ async fn recovery_code_endpoint_replaces_codes_once_and_clears_the_session() -> 
     let codes: Value = response.json();
     let login = server
         .post("/api/v1/auth/login")
-        .json(&json!({"email":email,"password":TEST_PASSWORD,"transport":"bearer"}))
+        .json(&json!({"email":email,"password":test_password(),"transport":"bearer"}))
         .await;
     login.assert_status_ok();
     let login: Value = login.json();
@@ -64,7 +64,7 @@ async fn recovery_code_endpoint_replaces_codes_once_and_clears_the_session() -> 
         .assert_status_unauthorized();
     let login: Value = server
         .post("/api/v1/auth/login")
-        .json(&json!({"email":email,"password":TEST_PASSWORD,"transport":"bearer"}))
+        .json(&json!({"email":email,"password":test_password(),"transport":"bearer"}))
         .await
         .json();
     server
@@ -207,7 +207,7 @@ async fn cookie_login_requires_origin_and_protected_writes_reject_csrf() -> anyh
     let (actor, _) = database.verified_account(&app.identity).await?;
     let email = app.identity.get_account(&actor).await?.email;
     let server = TestServer::new(build_router(app.clone(), settings.http));
-    let login = json!({"email":email, "password":TEST_PASSWORD});
+    let login = json!({"email":email, "password":test_password()});
     server
         .post("/api/v1/auth/login")
         .json(&login)

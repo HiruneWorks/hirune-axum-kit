@@ -10,12 +10,18 @@ use sea_orm::{
     ActiveModelTrait, ConnectOptions, ConnectionTrait, Database, DatabaseBackend,
     DatabaseConnection, Set, Statement,
 };
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, LazyLock},
+    time::Duration,
+};
 use uuid::Uuid;
 
 pub mod storage;
 
-pub const TEST_PASSWORD: &str = "test-only strong passphrase";
+pub fn test_password() -> &'static str {
+    static PASSWORD: LazyLock<String> = LazyLock::new(auth_core::token::generate_secure_token);
+    PASSWORD.as_str()
+}
 
 pub struct TestDatabase {
     pub connection: DatabaseConnection,
@@ -84,7 +90,7 @@ impl TestDatabase {
     ) -> Result<(AuthenticatedSession, SessionCredentials)> {
         let email = format!("{}@example.test", Uuid::now_v7());
         let password_hash =
-            tokio::task::spawn_blocking(|| auth_core::password::hash(TEST_PASSWORD)).await??;
+            tokio::task::spawn_blocking(|| auth_core::password::hash(test_password())).await??;
         account::ActiveModel {
             id: Set(Uuid::now_v7()),
             email: Set(email.clone()),
@@ -95,7 +101,7 @@ impl TestDatabase {
         .insert(&self.connection)
         .await?;
         let credentials = match identity
-            .login_with_password(&email, TEST_PASSWORD.into(), TraceContext::default())
+            .login_with_password(&email, test_password().into(), TraceContext::default())
             .await?
         {
             application::identity::LoginOutcome::Session(credentials) => credentials,

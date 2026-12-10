@@ -31,6 +31,8 @@
   The fixture now lets Docker allocate its loopback ports when containers
   start. [PR #79](https://github.com/HiruneWorks/hirune-axum-kit/pull/79) records
   hosted verification.
+- CodeQL reported the shared literal test credential when the new API test
+  used it. Test executables now generate their fixture credential at runtime.
 
 ## Remaining work
 

@@ -131,7 +131,7 @@ async fn external_keys_and_operator_allocations_are_shared_across_api_processes_
         process.stop().await?;
     }
     for process in [&first, &second, &replacement, &operator] {
-        process.assert_secrets_absent(&[primary, rotated, &credentials.token, TEST_PASSWORD])?;
+        process.assert_secrets_absent(&[primary, rotated, &credentials.token, test_password()])?;
     }
     app.close().await?;
     database.finish().await

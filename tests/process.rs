@@ -4,7 +4,7 @@ use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, net::TcpListener, process::Stdio, time::Duration};
 use tempfile::{NamedTempFile, TempDir};
-use test_support::{TEST_PASSWORD, TestDatabase};
+use test_support::{TestDatabase, test_password};
 use tokio::process::{Child, Command};
 use uuid::Uuid;
 
@@ -230,7 +230,7 @@ async fn signup_mail_login_cross_process_revocation_and_worker_restart() -> Resu
     let email = format!("process-{}@example.test", Uuid::now_v7());
     let response = client
         .post(format!("{first_url}/api/v1/auth/signup"))
-        .json(&json!({"email":email,"password":TEST_PASSWORD}))
+        .json(&json!({"email":email,"password":test_password()}))
         .send()
         .await?;
     assert_eq!(response.status(), StatusCode::ACCEPTED);
@@ -253,7 +253,7 @@ async fn signup_mail_login_cross_process_revocation_and_worker_restart() -> Resu
     );
     let login: Value = client
         .post(format!("{first_url}/api/v1/auth/login"))
-        .json(&json!({"email":email,"password":TEST_PASSWORD,"transport":"bearer"}))
+        .json(&json!({"email":email,"password":test_password(),"transport":"bearer"}))
         .send()
         .await?
         .error_for_status()?
@@ -361,7 +361,7 @@ async fn signup_mail_login_cross_process_revocation_and_worker_restart() -> Resu
     for process in [&mut first, &mut second, &mut worker, &mut replacement] {
         process.stop().await?;
         process.assert_secrets_absent(&[
-            TEST_PASSWORD,
+            test_password(),
             next_password,
             &verification,
             &reset_token,

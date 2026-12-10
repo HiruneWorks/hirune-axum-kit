@@ -14,7 +14,7 @@ use sea_orm::{
     sea_query::{Expr, Func},
 };
 use serde_json::Value;
-use test_support::{TEST_PASSWORD, TestDatabase};
+use test_support::{TestDatabase, test_password};
 use uuid::Uuid;
 
 const MAIL_DELIVERIES: &str = "/api/v1/admin/mail-deliveries";
@@ -39,7 +39,7 @@ async fn administrator_bearer(
         .set_administrator_by_operator(actor.account_id(), true, TraceContext::default())
         .await?;
     let LoginOutcome::MfaRequired { challenge } = identity
-        .login_with_password(&email, TEST_PASSWORD.into(), TraceContext::default())
+        .login_with_password(&email, test_password().into(), TraceContext::default())
         .await?
     else {
         anyhow::bail!("administrator sign-in must require MFA");
@@ -100,7 +100,7 @@ async fn mail_delivery_history_rechecks_admin_and_preserves_queue_results() -> a
     let server = TestServer::new(build_router(app.clone(), settings.http));
     let recipient = "history-recipient@example.test";
     app.identity
-        .register_account(recipient, TEST_PASSWORD.into(), TraceContext::default())
+        .register_account(recipient, test_password().into(), TraceContext::default())
         .await?;
     let delivery = mail_delivery_history::Entity::find()
         .one(&database.connection)
@@ -183,7 +183,7 @@ async fn mail_delivery_history_rechecks_admin_and_preserves_queue_results() -> a
     app.identity
         .register_account(
             "skip@example.test",
-            TEST_PASSWORD.into(),
+            test_password().into(),
             TraceContext::default(),
         )
         .await?;

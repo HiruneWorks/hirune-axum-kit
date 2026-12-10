@@ -90,7 +90,7 @@ async fn maintenance_replicas_schedule_cleanup_and_leave_application_jobs_for_wo
         1
     );
     for process in [&first, &second] {
-        process.assert_secrets_absent(&[TEST_PASSWORD])?;
+        process.assert_secrets_absent(&[test_password()])?;
     }
     database.finish().await
 }
