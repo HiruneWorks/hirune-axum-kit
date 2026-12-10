@@ -24,11 +24,13 @@
 - Generated the OpenAPI document and checked the locked workspace build.
 - Passed the local `just test-process` suite with the real SMTP fixture and
   persisted acceptance for the password-change delivery.
-- The initial database suite shared a Windows executable with the process
-  suite and could not replace it. The independent database rerun passed the
-  identity tests.
-- [PR #79](https://github.com/HiruneWorks/hirune-axum-kit/pull/79) records final
-  database, HTTP, lint, and hosted CI results.
+- Local `just check`, `just test-db`, and `just test-api` passed. The database
+  suite ran independently after a Windows executable lock interrupted the
+  first attempt.
+- The GitHub file fixture hit a host port allocation race during startup.
+  The fixture now lets Docker allocate its loopback ports when containers
+  start. [PR #79](https://github.com/HiruneWorks/hirune-axum-kit/pull/79) records
+  hosted verification.
 
 ## Remaining work
 

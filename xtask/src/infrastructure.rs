@@ -1,6 +1,6 @@
 use crate::run;
-use anyhow::{Result, ensure};
-use std::{net::TcpListener, path::Path, process::Command};
+use anyhow::{Context, Result, ensure};
+use std::{net::SocketAddrV4, path::Path, process::Command};
 
 pub fn run_tests(targets: &[&str]) -> Result<()> {
     run_tests_at(Path::new("."), targets, false)
@@ -67,23 +67,35 @@ pub fn run_tests_at(directory: &Path, targets: &[&str], load: bool) -> Result<()
                 "TEST_DATABASE_URL",
                 format!(
                     "postgres://kit:local-development-only@localhost:{}/kit",
-                    infrastructure.postgres_port
+                    infrastructure.host_port("postgres", 5432)?
                 ),
             )
-            .env("TEST_SMTP_PORT", infrastructure.smtp_port.to_string())
+            .env(
+                "TEST_SMTP_PORT",
+                infrastructure.host_port("mailpit", 1025)?.to_string(),
+            )
             .env(
                 "TEST_MAILPIT_URL",
-                format!("http://localhost:{}", infrastructure.mailpit_port),
+                format!(
+                    "http://localhost:{}",
+                    infrastructure.host_port("mailpit", 8025)?
+                ),
             );
         if infrastructure.files {
             command
                 .env(
                     "TEST_S3_ENDPOINT",
-                    format!("http://localhost:{}", infrastructure.s3_port),
+                    format!(
+                        "http://localhost:{}",
+                        infrastructure.host_port("seaweedfs", 8333)?
+                    ),
                 )
                 .env(
                     "TEST_MEILISEARCH_URL",
-                    format!("http://localhost:{}", infrastructure.meilisearch_port),
+                    format!(
+                        "http://localhost:{}",
+                        infrastructure.host_port("meilisearch", 7700)?
+                    ),
                 );
         }
     } else if requires_mail {
@@ -123,11 +135,6 @@ pub fn run_tests_at(directory: &Path, targets: &[&str], load: bool) -> Result<()
 struct Infrastructure {
     directory: std::path::PathBuf,
     project: String,
-    postgres_port: u16,
-    smtp_port: u16,
-    mailpit_port: u16,
-    s3_port: u16,
-    meilisearch_port: u16,
     files: bool,
 }
 impl Infrastructure {
@@ -135,11 +142,6 @@ impl Infrastructure {
         let infrastructure = Self {
             directory: directory.to_path_buf(),
             project: format!("kit-check-{}", uuid::Uuid::now_v7().simple()),
-            postgres_port: available_port()?,
-            smtp_port: available_port()?,
-            mailpit_port: available_port()?,
-            s3_port: available_port()?,
-            meilisearch_port: available_port()?,
             files,
         };
         run(infrastructure
@@ -147,6 +149,28 @@ impl Infrastructure {
             .args(["up", "-d", "--wait", "--wait-timeout", "90"]))?;
         Ok(infrastructure)
     }
+    fn host_port(&self, service: &str, container_port: u16) -> Result<u16> {
+        let output = self
+            .command()
+            .args(["port", service])
+            .arg(container_port.to_string())
+            .output()
+            .with_context(|| format!("could not query the port for {service}"))?;
+        ensure!(
+            output.status.success(),
+            "could not read the container port for {service}"
+        );
+        let address: SocketAddrV4 = std::str::from_utf8(&output.stdout)?
+            .trim()
+            .parse()
+            .with_context(|| format!("Docker returned an invalid address for {service}"))?;
+        ensure!(
+            address.ip().is_loopback() && address.port() != 0,
+            "{service} must publish a loopback port"
+        );
+        Ok(address.port())
+    }
+
     fn command(&self) -> Command {
         let mut command = Command::new("docker");
         command
@@ -158,12 +182,11 @@ impl Infrastructure {
                 "-p",
                 &self.project,
             ])
-            .env("POSTGRES_PORT", self.postgres_port.to_string())
-            .env("SMTP_PORT", self.smtp_port.to_string())
-            .env("MAILPIT_PORT", self.mailpit_port.to_string());
-        command
-            .env("S3_PORT", self.s3_port.to_string())
-            .env("MEILISEARCH_PORT", self.meilisearch_port.to_string());
+            .env("POSTGRES_PORT", "0")
+            .env("SMTP_PORT", "0")
+            .env("MAILPIT_PORT", "0")
+            .env("S3_PORT", "0")
+            .env("MEILISEARCH_PORT", "0");
         if self.files {
             command.args(["--profile", "files", "--profile", "search"]);
         }
@@ -184,7 +207,4 @@ impl Drop for Infrastructure {
             );
         }
     }
-}
-fn available_port() -> Result<u16> {
-    Ok(TcpListener::bind(("127.0.0.1", 0))?.local_addr()?.port())
 }
