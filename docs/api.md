@@ -112,7 +112,8 @@ codes before signing in again. The endpoint follows the API's `no-store` policy.
 Lists use `limit` (default 25, range 1–100) and an optional opaque `cursor`. Results
 are `{ "items": [...], "next_cursor": null }`. Sessions, organizations, clients,
 keys, and files use ascending UUID order. Posts, comments, organization users,
-and the inbox use descending `(created_at, id)` order, including an explicit UUID
+the inbox, and administrator mail history use descending `(created_at, id)`
+order, including an explicit UUID
 tie-breaker. Their cursors carry typed positions and the list's organization,
 actor, and filter scope. Creation timestamps are immutable. Edits do not move rows. Queries
 fetch at most limit+1 rows and always apply the owner/membership scope in SQL.

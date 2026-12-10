@@ -45,8 +45,9 @@ See the [GitHub configuration reference](https://docs.github.com/en/code-securit
 
 ## Database isolation
 
-Integration commands create a unique Compose project with dynamic local ports,
-then remove only that project's containers and volumes. Each test creates its own
+Integration commands create a unique Compose project. Docker assigns the
+loopback ports when it starts the containers. The commands remove only that
+project's containers and volumes. Each test creates its own
 UUID-named database and applies migrations. Test cleanup drops only those generated
 databases. Plain `cargo test --workspace` leaves infrastructure tests ignored.
 The explicit integration commands select them with `--ignored`.

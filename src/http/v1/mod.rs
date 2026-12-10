@@ -1,6 +1,7 @@
 mod api_access;
 mod files;
 mod identity;
+mod mail_deliveries;
 mod notifications;
 mod openapi;
 mod organizations;
@@ -11,6 +12,7 @@ mod profiles;
 pub(super) fn routes() -> axum::Router<super::HttpState> {
     axum::Router::new()
         .merge(identity::routes())
+        .merge(mail_deliveries::routes())
         .merge(organizations::routes())
         .merge(api_access::routes())
         .merge(files::routes())

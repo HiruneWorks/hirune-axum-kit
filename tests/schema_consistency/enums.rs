@@ -2,8 +2,8 @@ use super::catalog::CheckDefinition;
 use application::{
     files::{FileState, entities::file},
     identity::{
-        ChallengePurpose, MailDeliveryState,
-        entities::{challenge, mail_delivery},
+        ChallengePurpose, MailDeliveryPurpose, MailDeliveryState,
+        entities::{challenge, mail_delivery, mail_delivery_history},
     },
     notifications::{
         PushDeliveryState, PushPlatform,
@@ -39,6 +39,10 @@ pub fn bindings() -> Vec<EnumColumn> {
         bind::<mail_delivery::Entity, MailDeliveryState>(
             mail_delivery::Entity,
             mail_delivery::Column::State,
+        ),
+        bind::<mail_delivery_history::Entity, MailDeliveryPurpose>(
+            mail_delivery_history::Entity,
+            mail_delivery_history::Column::Purpose,
         ),
         bind::<membership::Entity, MembershipRole>(membership::Entity, membership::Column::Role),
         bind::<file::Entity, FileState>(file::Entity, file::Column::State),

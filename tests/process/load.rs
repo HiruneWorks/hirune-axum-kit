@@ -14,7 +14,7 @@ use reqwest::Client;
 use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, sea_query::Expr};
 use serde::Serialize;
 use std::{collections::BTreeMap, time::Duration};
-use test_support::{TEST_PASSWORD, TestDatabase};
+use test_support::{TestDatabase, test_password};
 use tokio::process::Command;
 use uuid::Uuid;
 
@@ -39,7 +39,7 @@ async fn seed_accounts(database: &TestDatabase, count: usize) -> Result<Vec<Load
         let (actor, credentials) = database.verified_account(&identity).await?;
         let email = identity.get_account(&actor).await?.email;
         let LoginOutcome::Session(revocable) = identity
-            .login_with_password(&email, TEST_PASSWORD.into(), TraceContext::default())
+            .login_with_password(&email, test_password().into(), TraceContext::default())
             .await?
         else {
             anyhow::bail!("load fixture unexpectedly required MFA");
@@ -321,7 +321,7 @@ async fn mixed_workload() -> Result<()> {
         wait_for_file_cleanup(&database, &mut worker).await
     }
     .await;
-    let mut secrets = vec![TEST_PASSWORD];
+    let mut secrets = vec![test_password()];
     for account in &accounts {
         secrets.extend([
             account.token.as_str(),

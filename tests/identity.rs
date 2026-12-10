@@ -9,7 +9,7 @@ use application::{
 use auth_core::token::generate_secure_token;
 use jobs::{TraceContext, entities::job};
 use sea_orm::{EntityTrait, PaginatorTrait, TransactionTrait};
-use test_support::{TEST_PASSWORD, TestDatabase};
+use test_support::{TestDatabase, test_password};
 use uuid::Uuid;
 
 #[path = "identity/hardening.rs"]
@@ -26,7 +26,7 @@ async fn registration_persists_encrypted_mail_and_durable_job() -> anyhow::Resul
     identity
         .register_account(
             "Owner@Example.test",
-            TEST_PASSWORD.into(),
+            test_password().into(),
             TraceContext::default(),
         )
         .await?;
@@ -56,7 +56,7 @@ async fn registration_persists_encrypted_mail_and_durable_job() -> anyhow::Resul
         identity
             .login_with_password(
                 "owner@example.test",
-                TEST_PASSWORD.into(),
+                test_password().into(),
                 TraceContext::default()
             )
             .await,
@@ -65,7 +65,7 @@ async fn registration_persists_encrypted_mail_and_durable_job() -> anyhow::Resul
     identity
         .register_account(
             "owner@example.test",
-            TEST_PASSWORD.into(),
+            test_password().into(),
             TraceContext::default(),
         )
         .await?;
@@ -277,7 +277,7 @@ async fn password_reset_consumes_once_and_revokes_every_session() -> anyhow::Res
         .email;
     assert!(matches!(
         identity
-            .login_with_password(&email, TEST_PASSWORD.into(), TraceContext::default())
+            .login_with_password(&email, test_password().into(), TraceContext::default())
             .await,
         Err(ApplicationError::Unauthenticated)
     ));
@@ -307,7 +307,7 @@ async fn failed_authentication_attempts_survive_rollback_across_instances() -> a
         second
             .login_with_password(
                 "missing@example.test",
-                TEST_PASSWORD.into(),
+                test_password().into(),
                 TraceContext::default()
             )
             .await,
@@ -378,7 +378,7 @@ async fn totp_and_recovery_codes_are_single_use_across_challenges() -> anyhow::R
     assert!(identity.authenticate_session(&session.token).await.is_err());
     assert!(matches!(
         identity
-            .login_with_password(&email, TEST_PASSWORD.into(), TraceContext::default())
+            .login_with_password(&email, test_password().into(), TraceContext::default())
             .await?,
         LoginOutcome::Session(_)
     ));
@@ -390,7 +390,7 @@ async fn mfa_challenge(
     email: &str,
 ) -> anyhow::Result<String> {
     match identity
-        .login_with_password(email, TEST_PASSWORD.into(), TraceContext::default())
+        .login_with_password(email, test_password().into(), TraceContext::default())
         .await?
     {
         LoginOutcome::MfaRequired { challenge } => Ok(challenge),
@@ -436,7 +436,7 @@ async fn session_ownership_password_change_and_deactivation_recheck_authority() 
     identity
         .change_password(
             &owner,
-            TEST_PASSWORD.into(),
+            test_password().into(),
             new_password.into(),
             TraceContext::default(),
         )
@@ -451,7 +451,7 @@ async fn session_ownership_password_change_and_deactivation_recheck_authority() 
         identity
             .login_with_password(
                 &account.email,
-                TEST_PASSWORD.into(),
+                test_password().into(),
                 TraceContext::default()
             )
             .await
@@ -491,7 +491,7 @@ async fn verification_resend_is_pending_only_and_replaces_the_previous_challenge
     identity
         .register_account(
             "pending@example.test",
-            TEST_PASSWORD.into(),
+            test_password().into(),
             TraceContext::default(),
         )
         .await?;

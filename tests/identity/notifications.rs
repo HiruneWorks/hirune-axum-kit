@@ -28,7 +28,7 @@ async fn verification_queues_welcome_once_and_password_changes_queue_tokenless_n
     identity
         .register_account(
             "notifications@example.test",
-            TEST_PASSWORD.into(),
+            test_password().into(),
             TraceContext::default(),
         )
         .await?;
@@ -61,7 +61,7 @@ async fn verification_queues_welcome_once_and_password_changes_queue_tokenless_n
     let LoginOutcome::Session(credentials) = identity
         .login_with_password(
             "notifications@example.test",
-            TEST_PASSWORD.into(),
+            test_password().into(),
             TraceContext::default(),
         )
         .await?
@@ -89,7 +89,7 @@ async fn verification_queues_welcome_once_and_password_changes_queue_tokenless_n
     identity
         .change_password(
             &actor,
-            TEST_PASSWORD.into(),
+            test_password().into(),
             "replacement notification password".into(),
             TraceContext::default(),
         )

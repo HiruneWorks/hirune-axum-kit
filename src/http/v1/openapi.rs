@@ -1,4 +1,6 @@
-use super::{api_access, files, identity, notifications, organizations, posts, profiles};
+use super::{
+    api_access, files, identity, mail_deliveries, notifications, organizations, posts, profiles,
+};
 use utoipa::{
     Modify, OpenApi,
     openapi::security::{ApiKey, ApiKeyValue, HttpAuthScheme, HttpBuilder, SecurityScheme},
@@ -6,6 +8,7 @@ use utoipa::{
 
 #[derive(OpenApi)]
 #[openapi(paths(
+    mail_deliveries::list_mail_deliveries::list_mail_deliveries, mail_deliveries::get_mail_delivery::get_mail_delivery,
     identity::signup::signup, identity::request_verification::request_verification, identity::verify_email::verify_email, identity::login::login, identity::complete_mfa::complete_mfa,
     identity::request_reset::request_reset, identity::reset_password::reset_password, identity::get_account::get_account, identity::deactivate_account::deactivate_account, identity::change_password::change_password, identity::set_initial_password::set_initial_password,
     identity::list_sessions::list_sessions, identity::revoke_session::revoke_session, identity::revoke_all_sessions::revoke_all_sessions, identity::rotate_session::rotate_session,

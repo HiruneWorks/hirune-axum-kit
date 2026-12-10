@@ -69,7 +69,7 @@ async fn privileged_accounts_require_mfa_at_login_session_and_final_authority() 
     ));
     assert!(matches!(
         identity
-            .login_with_password(&email, TEST_PASSWORD.into(), TraceContext::default())
+            .login_with_password(&email, test_password().into(), TraceContext::default())
             .await,
         Err(ApplicationError::Unauthenticated)
     ));

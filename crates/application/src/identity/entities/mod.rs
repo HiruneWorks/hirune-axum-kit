@@ -3,6 +3,7 @@ pub mod audit_event;
 pub mod challenge;
 pub mod external_identity;
 pub mod mail_delivery;
+pub mod mail_delivery_history;
 pub mod oauth_flow;
 pub mod oauth_native_flow;
 pub mod rate_limit;

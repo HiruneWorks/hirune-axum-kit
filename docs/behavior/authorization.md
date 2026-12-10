@@ -28,7 +28,8 @@ authentication. They cannot remove the owner membership. The example bounds an
 organization to 1,000 members. User discovery, search hydration, and notification
 visibility repeat the current organization-membership scope in PostgreSQL.
 
-The example deliberately has no general permissions editor, role hierarchy,
-membership invitation flow, or administrator HTTP API. Add product operations through
-their domain service, policy, scoped queries, and tests together. Never infer
+The example deliberately has no general permissions editor, role hierarchy, or
+membership invitation flow. Global administrators have a read-only mail delivery
+history API. Add product operations through their domain service, policy, scoped
+queries, and tests together. Never infer
 authorization from UUID possession or from a cached session principal alone.
