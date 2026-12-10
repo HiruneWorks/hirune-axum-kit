@@ -1,5 +1,7 @@
 # Milestones
 
+- [2026-12-10 — PostgreSQL 19 CI compatibility](2026-12-10-postgresql-19-ci.md): image-derived pgBackRest path, PostgreSQL 19 fixtures, and local logical and physical recovery checks.
+
 - [2026-11-11 Gateway readiness recovery](2026-11-11-gateway-readiness-recovery.md): issue #47 fixes shared transient HTML gateway errors and waits for every gateway before disabling maintenance. The exact failure reproduces before the fix; all four xtask tests, strict Clippy, formatting, shell syntax, and deployment configuration checks pass locally. Hosted CI remains separate.
 
 - [2026-11-11 Runtime boundaries](2026-11-11-runtime-boundaries.md): issue #44 and draft PR #45 add checked session expiry, safe job failure correlation, and request-aware HTTP drain with aligned API Pod grace; locked all-target compilation, strict Clippy, and formatting pass. Local test suites were not executed; remote CI remains separate.

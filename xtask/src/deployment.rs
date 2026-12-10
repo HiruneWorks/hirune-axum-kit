@@ -131,7 +131,7 @@ pub fn verify() -> Result<()> {
         );
     }
     for image in [
-        "registry.example:5000/service-postgres:18.6-1".to_owned(),
+        "registry.example:5000/service-postgres:19.0-1".to_owned(),
         format!("ghcr.io/example/service-postgres@sha256:{}", "a".repeat(64)),
     ] {
         fs::write(

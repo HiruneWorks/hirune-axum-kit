@@ -1,7 +1,7 @@
 # Single-host data services
 
-This optional profile runs PostgreSQL 18.6, Meilisearch 1.55.0, and a pgBackRest
-backup scheduler with Docker Compose. The same Linux machine can also run k3s.
+This optional profile runs PostgreSQL 19, Meilisearch, and a pgBackRest backup
+scheduler with Docker Compose. The same Linux machine can also run k3s.
 Application `up`, rolling, drain, and `down` commands still target Kubernetes.
 They do not upgrade or stop these data services.
 
@@ -61,17 +61,17 @@ not a data upgrade plan.
 
 Each project publishes its own PostgreSQL image. The workflow uses the current
 repository name, not a shared template image. After the workflow is on the default
-branch, create an independent PostgreSQL tag such as `postgres-v18.6-1`:
+branch, create an independent PostgreSQL tag such as `postgres-v19.0-1`:
 
 ```sh
-git tag postgres-v18.6-1
-git push origin postgres-v18.6-1
+git tag postgres-v19.0-1
+git push origin postgres-v19.0-1
 ```
 
 The `PostgreSQL image` workflow builds one candidate and the application migration
 image. It verifies encrypted full/differential backup, file bundles, progress,
 restricted roles, and latest/PITR recovery. It publishes that same PostgreSQL
-candidate without rebuilding as `ghcr.io/<owner>/<repository>-postgres:18.6-1`.
+candidate without rebuilding as `ghcr.io/<owner>/<repository>-postgres:19.0-1`.
 Repository names are lowercased. A manual workflow run verifies without publishing.
 The workflow needs permission to write GitHub Packages. Keep image packages
 available to the selected data host; authenticate Docker for private packages.
